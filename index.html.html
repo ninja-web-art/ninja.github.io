@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Daily Routine Tracker</title>
+<meta name="claude:search" content="A daily routine tracker and productivity dashboard. Plan activities, mark them done or skipped, view a calendar, streaks, achievements and pie, bar and line charts, and export PDF or CSV reports. Blue and purple with light and dark modes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f5fd;--card:#fff;--ink:#1c1b3a;--mut:#666589;--line:#e4e3f5;--blue:#3563e9;--pur:#7c3aed;--ok:#159a6c;--bad:#d9485f;--wait:#a7a5cf}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f0e21;--card:#1a1933;--ink:#eeedff;--mut:#a5a3c9;--line:#302e55;--blue:#6d92ff;--pur:#a77bff}}
+:root[data-theme=dark]{--bg:#0f0e21;--card:#1a1933;--ink:#eeedff;--mut:#a5a3c9;--line:#302e55;--blue:#6d92ff;--pur:#a77bff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif}
+h1,h2,b.n{font-family:Sora,system-ui,sans-serif}h1{font-size:1.5rem;margin:0 0 14px}h2{font-size:1rem;margin:0 0 10px}
+nav{position:fixed;left:0;top:0;bottom:0;width:200px;padding:calc(18px + env(safe-area-inset-top,0px)) 10px;background:var(--card);border-right:1px solid var(--line);z-index:5;overflow:auto}
+nav a{display:block;padding:10px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:600}nav a.on{background:linear-gradient(100deg,var(--blue),var(--pur));color:#fff}
+main{margin-left:200px;padding:22px;max-width:1100px}
+.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:14px}.s{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}b.n{display:block;font-size:1.6rem}small,.m{color:var(--mut)}
+.hero{background:linear-gradient(110deg,var(--blue),var(--pur));color:#fff;border-radius:22px;padding:24px;margin-bottom:14px}.hero b.n{font-size:2.6rem}
+.bar{height:10px;background:#ffffff40;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;transition:width .5s}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 11px;max-width:100%}
+button{cursor:pointer;font-weight:600}button.p{background:var(--blue);border-color:var(--blue);color:#fff}:focus-visible{outline:3px solid var(--pur);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.t{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.t div{flex:1;min-width:150px}.t input{width:20px;height:20px;accent-color:var(--pur)}
+.done strong{text-decoration:line-through;color:var(--mut)}.High{color:var(--bad)}
+form{display:grid;gap:12px;grid-template-columns:1fr 1fr;max-width:640px}label{display:grid;gap:4px}.w{grid-column:1/-1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal button{padding:6px 0;min-height:56px}.cal .sel{outline:3px solid var(--pur)}.cal small{display:block;color:inherit;font-size:11px}
+.cal .hi{background:#159a6c33}.cal .lo{background:#d9485f33}
+.pie{width:150px;height:150px;border-radius:50%}svg{width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}[data-tip]{cursor:pointer}
+#tip{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;z-index:9;display:none}
+@media(max-width:760px){nav{right:0;bottom:auto;width:auto;display:flex;border:0;border-bottom:1px solid var(--line);padding:env(safe-area-inset-top,0px) 6px 0}nav a{white-space:nowrap;margin:6px 0}main{margin:0;padding:72px 12px 20px}form{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><nav id="nav"></nav><main id="app"></main><div id="tip" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const KEY='routine-v1',$=s=>document.querySelector(s),CATS=['Study','Exercise','Personal','Sleep','College','Other'];
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),day=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=day(s);d.setDate(d.getDate()+n);return iso(d)},today=()=>iso(new Date());
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const fmt=(s,o={day:'numeric',month:'short'})=>day(s).toLocaleDateString(undefined,o);
+let S,sel=today(),month=today().slice(0,7),mode='daily',editing=null,stored=true,dl=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){stored=false}
+if(!S||!Array.isArray(S.tasks)){S={theme:'',goal:60,tasks:[['Morning walk','Exercise','06:30','07:00','Medium'],['College classes','College','09:00','13:00','High'],['Revise notes','Study','18:00','19:30','High'],['Sleep','Sleep','22:30','06:00','Medium']].map(a=>({id:id(),date:today(),name:a[0],cat:a[1],start:a[2],end:a[3],pri:a[4],status:'Pending',notes:'',sample:true}))};save()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));stored=true}catch(e){stored=false}}
+window.claude?.use('downloads').then(d=>dl=d);
+const on=d=>S.tasks.filter(t=>t.date===d).sort((a,b)=>a.start.localeCompare(b.start));
+const cnt=(l,s)=>l.filter(t=>t.status===s).length,pct=l=>l.length?Math.round(cnt(l,'Completed')/l.length*100):0;
+const good=d=>on(d).length>0&&pct(on(d))>=S.goal;
+const hrs=t=>{const m=x=>+x.slice(0,2)*60+ +x.slice(3);return((m(t.end)-m(t.start)+1440)%1440)/60};
+function streak(){let d=good(today())?today():add(today(),-1),n=0;while(good(d)){n++;d=add(d,-1)}return n}
+function best(){let b=0,n=0,p;[...new Set(S.tasks.map(t=>t.date))].sort().forEach(d=>{if(good(d)){n=p&&add(p,1)===d?n+1:1;p=d;b=Math.max(b,n)}});return b}
+function period(d,m){if(m==='daily')return[d,d];if(m==='weekly'){const a=add(d,-((day(d).getDay()+6)%7));return[a,add(a,6)]}const x=day(d);return[iso(new Date(x.getFullYear(),x.getMonth(),1,12)),iso(new Date(x.getFullYear(),x.getMonth()+1,0,12))]}
+const within=([a,b])=>S.tasks.filter(t=>t.date>=a&&t.date<=b&&t.date<=today());
+function series(m,n){const out=[];let d=today();for(let i=0;i<n;i++){const r=period(d,m);out.unshift({r,l:m==='monthly'?fmt(r[0],{month:'short'}):fmt(r[0]),list:within(r)});d=add(r[0],-1)}return out}
+function bars(a,v,u){const max=u==='%'?100:Math.max(1,...v),w=600/a.length;return`<svg viewBox="0 0 600 170">${a.map((x,i)=>{const h=v[i]/max*130;return`<g data-tip="${x.l}: ${v[i]}${u}"><rect x="${i*w}" width="${w}" height="150" fill="transparent"/><rect x="${i*w+w*.2}" y="${145-h}" width="${w*.6}" height="${Math.max(h,2)}" rx="4" fill="var(--blue)"/><text x="${i*w+w/2}" y="163" text-anchor="middle">${a.length<9||i%2==0?x.l:''}</text></g>`}).join('')}</svg>`}
+function line(a,v,u){const max=u==='%'?100:Math.max(1,...v),p=v.map((y,i)=>[20+i*560/(v.length-1),140-y/max*125]);return`<svg viewBox="0 0 600 170"><path d="M${p.join('L')}" fill="none" stroke="var(--pur)" stroke-width="3"/>${p.map((q,i)=>`<circle data-tip="${a[i].l}: ${v[i]}${u}" cx="${q[0]}" cy="${q[1]}" r="6" fill="var(--pur)"/>`).join('')}<text x="10" y="165">${a[0].l}</text><text x="590" y="165" text-anchor="end">${a.at(-1).l}</text></svg>`}
+function pie(l){const n=l.length;if(!n)return'<p class="m">No activities in this period yet.</p>';const c=cnt(l,'Completed')/n*100,p=cnt(l,'Pending')/n*100;return`<div class="row"><div class="pie" role="img" aria-label="Status pie chart" style="background:conic-gradient(var(--ok) 0 ${c}%,var(--wait) 0 ${c+p}%,var(--bad) 0)"></div><div>${[['Completed','ok'],['Pending','wait'],['Skipped','bad']].map(([s,k])=>`<div><span style="color:var(--${k})">●</span> ${s}: ${cnt(l,s)} (${Math.round(cnt(l,s)/n*100)}%)</div>`).join('')}</div></div>`}
+const top1=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
+function tally(l){const o={};l.forEach(t=>o[t.name]=(o[t.name]||0)+1);return o}
+const missed=()=>Object.entries(tally(S.tasks.filter(t=>t.status==='Skipped'||t.status==='Pending'&&t.date<today()))).sort((a,b)=>b[1]-a[1]).slice(0,5);
+const stat=(k,v)=>`<div class="c"><small>${k}</small><b class="n">${v}</b></div>`,card=(h,b)=>`<div class="c"><h2>${h}</h2>${b}</div>`;
+const rows=l=>l.length?l.map(t=>`<div class="t ${t.status==='Completed'?'done':''}"><input type="checkbox" aria-label="Completed: ${esc(t.name)}" data-check="${t.id}" ${t.status==='Completed'?'checked':''}><div><strong>${esc(t.name)}</strong>${t.sample?' <small>(sample)</small>':''}<br><small>${t.start} to ${t.end}, ${t.cat}, <span class="${t.pri}">${t.pri} priority</span></small>${t.notes?`<br><small>${esc(t.notes)}</small>`:''}</div><select aria-label="Status" data-status="${t.id}">${['Pending','Completed','Skipped'].map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select><button data-act="edit" data-id="${t.id}">Edit</button><button data-act="del" data-id="${t.id}">Delete</button></div>`).join(''):'<p class="m">Nothing planned for this day. Add an activity to begin.</p>';
+const datebar=()=>`<div class="row"><button data-act="prev">Previous</button><input type="date" id="date" aria-label="Date" value="${sel}"><button data-act="next">Next</button><button data-act="today">Today</button></div>`;
+const exports=`<div class="row"><button data-act="pdf">Download PDF</button><button data-act="csv">Download CSV</button></div>`;
+const views={
+dashboard(){const l=on(today()),p=pct(l),y=on(add(today(),-1)),diff=p-pct(y),msg=!l.length?'Plan your first activity for today.':p===100?'Everything is done. Enjoy your rest.':p>=S.goal?'Goal reached. Finish one more while you have momentum.':p?'Good start. Pick the next high priority task.':'Start with one small task to get moving.';
+return`<div class="hero">${fmt(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}<b class="n">${p}% productive</b><div class="bar"><i style="width:${p}%"></i></div><p>${msg}</p></div><div class="g s">${stat('Planned',l.length)}${stat('Completed',cnt(l,'Completed'))}${stat('Pending',cnt(l,'Pending'))}${stat('Skipped',cnt(l,'Skipped'))}${stat('Streak',streak()+' days')}${stat('Vs yesterday',y.length?(diff>=0?'+':'')+diff+' pts':'No data')}</div><div class="g">${card("Today's routine",rows(l))}${card('Status today',pie(l))}</div>`},
+routine(){return`<h1>My daily routine</h1>${datebar()}<div class="row"><button class="p" data-act="new">Add activity</button><button data-act="copy">Copy previous routine</button></div>${card(fmt(sel,{weekday:'long',day:'numeric',month:'long'}),rows(on(sel)))}`},
+add(){const t=S.tasks.find(x=>x.id===editing)||{date:sel,name:'',cat:'Study',start:'09:00',end:'10:00',pri:'Medium',status:'Pending',notes:''};const pick=(n,a)=>`<select name="${n}">${a.map(o=>`<option ${o===t[n]?'selected':''}>${o}</option>`).join('')}</select>`;
+return`<h1>${editing?'Edit':'Add'} activity</h1><form class="c"><label class="w">Activity name<input name="name" required maxlength="80" value="${esc(t.name)}"></label><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Category${pick('cat',CATS)}</label><label>Start time<input type="time" name="start" required value="${t.start}"></label><label>End time<input type="time" name="end" required value="${t.end}"></label><label>Priority${pick('pri',['High','Medium','Low'])}</label><label>Status${pick('status',['Pending','Completed','Skipped'])}</label><label class="w">Notes<textarea name="notes" rows="3">${esc(t.notes)}</textarea></label><button class="p w">Save activity</button></form>`},
+calendar(){const f=day(month+'-01'),n=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();let c=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat((f.getDay()+6)%7);
+for(let i=1;i<=n;i++){const d=month+'-'+String(i).padStart(2,'0'),l=on(d),past=l.length&&d<=today();c+=`<button class="${d===sel?'sel':''} ${past?(good(d)?'hi':d<today()?'lo':''):''}" data-act="pick" data-id="${d}">${i}<small>${past?cnt(l,'Completed')+'/'+l.length:l.length?l.length+' set':''}</small></button>`}
+const l=on(sel);return`<h1>Calendar</h1><div class="row"><button data-act="pm">Previous month</button><b>${f.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button data-act="nm">Next month</button></div><div class="c"><div class="cal">${c}</div><p class="m">Green days met your goal. Red days missed it.</p></div><br><div class="g">${card(fmt(sel)+': '+pct(l)+'% complete',pie(l))}${card('Activities',rows(l))}</div>`},
+reports(){const r=period(sel,mode),l=within(r),a=series(mode,mode==='daily'?7:6),long=series(mode,mode==='daily'?14:8),days=[...new Set(S.tasks.filter(t=>t.date<=today()).map(t=>t.date))],bd=days.sort((x,y)=>pct(on(y))-pct(on(x))||cnt(on(y),'Completed')-cnt(on(x),'Completed'))[0],fr=top1(tally(l.filter(t=>t.status==='Completed'))),h=c=>l.filter(t=>t.cat===c&&t.status==='Completed').reduce((s,t)=>s+hrs(t),0);
+const cons=long.map((x,i)=>{const e=x.r[1]<today()?x.r[1]:today();let g=0;for(let k=0;k<7;k++)g+=good(add(e,-k));return Math.round(g/7*100)});
+return`<h1>Progress reports</h1><div class="row">${['daily','weekly','monthly'].map(m=>`<button data-act="mode" data-id="${m}" class="${m===mode?'p':''}">${m}</button>`).join('')}</div>${datebar()}${exports}<div class="g s">${stat('Completion this period',pct(l)+'%')}${stat('Overall completion',pct(S.tasks.filter(t=>t.date<=today()))+'%')}${stat('Study hours',h('Study').toFixed(1))}${stat('Most productive day',bd&&cnt(on(bd),'Completed')?fmt(bd):'None yet')}${stat('Most completed',fr?esc(fr[0]):'None yet')}</div><div class="g">${card('Status',pie(l))}${card('Hours by category (completed)',CATS.map(c=>`<div class="t"><div>${c}</div><b>${h(c).toFixed(1)} h</b></div>`).join(''))}${card(mode+' productivity comparison',bars(a,a.map(x=>pct(x.list)),'%'))}${card('Productivity trend',line(long,long.map(x=>pct(x.list)),'%'))}${card('Completed tasks',line(long,long.map(x=>cnt(x.list,'Completed')),' tasks'))}${card('Consistency: goal days in the last 7',line(long,cons,'%'))}</div>`},
+achievements(){const done=cnt(S.tasks,'Completed'),b=best(),w=within(period(today(),'weekly')),ds=[...new Set(w.map(t=>t.date))],m=missed();
+return`<h1>Achievements</h1><div class="g s">${stat('Current streak',streak())}${stat('Best streak',b)}${stat('Done this week',cnt(w,'Completed'))}${stat('Goal days this week',ds.filter(good).length)}${stat('Perfect days this week',ds.filter(d=>pct(on(d))===100).length)}</div><div class="g">${card('Badges',[['First step',done,1],['25 tasks done',done,25],['100 tasks done',done,100],['3 day streak',b,3],['7 day streak',b,7],['30 day streak',b,30]].map(([n,v,g])=>`<div class="t"><div>${v>=g?'🏆':'🔒'} ${n}</div><small>${Math.min(v,g)}/${g}</small></div>`).join(''))}${card('Often missed',m.length?m.map(([n,c])=>`<div class="t"><div>${esc(n)}</div><small>${c} times</small></div>`).join('')+`<p>Try a shorter slot or an earlier time for ${esc(m[0][0])}.</p>`:'<p class="m">No missed activities recorded.</p>')}</div>`},
+settings(){return`<h1>Settings</h1><div class="g">${card('Appearance and goal',`<div class="row"><button data-act="theme">Switch light or dark</button></div><label>Productive day goal (%)<input type="number" id="goal" min="1" max="100" value="${S.goal}"></label>`)}${card('Backup and export',`<div class="row"><button data-act="backup">Download backup</button><label>Restore from backup<input type="file" id="file" accept=".json"></label></div><p class="m">CSV and PDF cover the period chosen in Progress reports.</p>${exports}`)}${card('Data',`<div class="row"><button data-act="nosample">Remove sample activities</button><button data-act="wipe">Erase all data</button></div>`)}</div>`}};
+const NAV={dashboard:'Dashboard',routine:'My Daily Routine',add:'Add Activity',calendar:'Calendar',reports:'Progress Reports',achievements:'Achievements',settings:'Settings'};
+function render(){const v=views[location.hash.slice(1)]?location.hash.slice(1):'dashboard';if(S.theme)document.documentElement.dataset.theme=S.theme;
+$('#nav').innerHTML=Object.entries(NAV).map(([k,n])=>`<a href="#${k}" class="${k===v?'on':''}">${n}</a>`).join('');
+$('#app').innerHTML=(stored?'':'<p class="c">This browser is blocking storage, so changes will be lost on reload. Download a backup from Settings.</p>')+(S.tasks.some(t=>t.sample)&&v==='dashboard'?'<div class="row c">These are sample activities.<button data-act="nosample">Remove samples</button></div>':'')+views[v]()}
+const go=h=>location.hash===('#'+h)?render():location.hash=h;
+function toast(m){const t=$('#tip');t.textContent=m;t.style.display='block';clearTimeout(toast.x);toast.x=setTimeout(()=>t.style.display='none',3000)}
+async function give(filename,data){if(!dl)return toast('Downloads are not available in this view.');try{await dl.save({filename,data})}catch(e){toast('The file was not saved.')}}
+function report(kind){const r=period(sel,mode),l=within(r).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)),name=`routine-${mode}-${r[0]}`;
+if(kind==='csv'){const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';return give(name+'.csv','\ufeff'+[['Date','Activity','Category','Start','End','Priority','Status','Notes'],...l.map(t=>[t.date,t.name,t.cat,t.start,t.end,t.pri,t.status,t.notes])].map(x=>x.map(q).join(',')).join('\n'))}
+if(!window.jspdf)return toast('The PDF tool did not load. Try CSV.');const p=new jspdf.jsPDF();let y=18;const put=s=>p.splitTextToSize(s,180).forEach(x=>{if(y>282){p.addPage();y=18}p.text(x,15,y);y+=7});
+put(`Routine report: ${r[0]} to ${r[1]}`);put(`Completion ${pct(l)}%. Completed ${cnt(l,'Completed')}, pending ${cnt(l,'Pending')}, skipped ${cnt(l,'Skipped')}.`);y+=4;p.setFontSize(10);l.forEach(t=>put(`${t.date}  ${t.start}-${t.end}  ${t.name} (${t.cat}, ${t.pri}): ${t.status}${t.notes?'. '+t.notes:''}`));give(name+'.pdf',p.output('blob'))}
+document.addEventListener('click',e=>{const tip=e.target.closest('[data-tip]');if(tip)return toast(tip.dataset.tip);
+const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=b.dataset.id;
+if(['del','wipe'].includes(a)&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to confirm';return}
+if(a==='del')S.tasks=S.tasks.filter(t=>t.id!==i);
+if(a==='wipe')S.tasks=[];
+if(a==='nosample')S.tasks=S.tasks.filter(t=>!t.sample);
+if(a==='edit'){editing=i;return go('add')}if(a==='new'){editing=null;return go('add')}
+if(a==='prev')sel=add(sel,-1);if(a==='next')sel=add(sel,1);if(a==='today')sel=today();
+if(a==='pick')sel=i;if(a==='mode')mode=i;
+if(a==='pm'||a==='nm'){const d=day(month+'-15');d.setMonth(d.getMonth()+(a==='pm'?-1:1));month=iso(d).slice(0,7)}
+if(a==='copy'){const last=S.tasks.map(t=>t.date).filter(d=>d<sel).sort().at(-1);if(!last)return toast('There is no earlier routine to copy.');const have=on(sel).map(t=>t.name+t.start);on(last).filter(t=>!have.includes(t.name+t.start)).forEach(t=>S.tasks.push({...t,id:id(),date:sel,status:'Pending',sample:t.sample}))}
+if(a==='theme'){const c=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');S.theme=c==='dark'?'light':'dark'}
+if(a==='csv'||a==='pdf')return report(a);
+if(a==='backup')return give('routine-backup.json',JSON.stringify(S));
+save();render()});
+document.addEventListener('change',async e=>{const x=e.target,t=S.tasks.find(t=>t.id===(x.dataset.check||x.dataset.status));
+if(t){t.status=x.dataset.check?(x.checked?'Completed':'Pending'):x.value;delete t.sample;save()}
+else if(x.id==='date'){if(x.value)sel=x.value}
+else if(x.id==='goal'){S.goal=Math.min(100,Math.max(1,+x.value||60));save()}
+else if(x.id==='file'){try{const n=JSON.parse(await x.files[0].text()),ok=t=>/^[\w-]+$/.test(t.id)&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&/^\d\d:\d\d$/.test(t.start)&&/^\d\d:\d\d$/.test(t.end)&&CATS.includes(t.cat)&&['High','Medium','Low'].includes(t.pri)&&['Completed','Pending','Skipped'].includes(t.status)&&typeof t.name==='string';if(!n.tasks.every(ok))throw 0;S={theme:['light','dark'].includes(n.theme)?n.theme:'',goal:+n.goal||60,tasks:n.tasks};save();toast('Backup restored.')}catch(err){toast('That file is not a valid backup.')}}
+else return;render()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.name=f.name.trim();if(!f.name)return toast('Enter an activity name.');if(f.start===f.end)return toast('Start and end time must differ.');
+const t=S.tasks.find(x=>x.id===editing);if(t){Object.assign(t,f);delete t.sample}else S.tasks.push({id:id(),...f});sel=f.date;editing=null;save();go('routine')});
+addEventListener('hashchange',()=>{if(location.hash!=='#add')editing=null;render();scrollTo(0,0)});
+render();
+</script></body></html>
